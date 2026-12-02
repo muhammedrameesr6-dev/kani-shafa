@@ -1091,6 +1091,8 @@
     <span id="musicLabel">Music: Off</span>
   </button>
 
+  <audio id="bgMusic" src="music.mp3" loop preload="auto"></audio>
+
   <!-- Hero Stage -->
   <section class="hero-section" id="hero">
     <main class="card-stage" id="stage">
@@ -1476,63 +1478,54 @@
         }
       });
 
-      // 7. Soft Ambient Music Toggle (Web Audio API)
+      // 7. Background Music Player (Muhammad Al Muqit — Wedding Nasheed)
+      const bgMusic = document.getElementById("bgMusic");
       const musicToggle = document.getElementById("musicToggle");
       const musicLabel = document.getElementById("musicLabel");
-      let audioCtx = null;
-      let musicInterval = null;
       let isMusicPlaying = false;
+      let userManuallyToggled = false;
 
-      const chordNotes = [
-        [261.63, 329.63, 392.0], // Cmaj
-        [220.0, 261.63, 329.63], // Amin
-        [174.61, 220.0, 261.63], // Fmaj
-        [196.0, 246.94, 293.66]  // Gmaj
-      ];
-      let chordIdx = 0;
+      bgMusic.volume = 0.65;
 
-      function playWarmChord() {
-        if (!audioCtx || !isMusicPlaying) return;
-        const notes = chordNotes[chordIdx % chordNotes.length];
-        chordIdx++;
-        const now = audioCtx.currentTime;
+      function setMusicUI(playing) {
+        isMusicPlaying = playing;
+        musicToggle.classList.toggle("is-playing", playing);
+        musicToggle.setAttribute("aria-pressed", String(playing));
+        musicLabel.textContent = playing ? "Music: On" : "Music: Off";
+      }
 
-        notes.forEach((freq) => {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = "sine";
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.0001, now);
-          gain.gain.exponentialRampToValueAtTime(0.025, now + 0.6);
-          gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.1);
-          osc.connect(gain);
-          gain.connect(audioCtx.destination);
-          osc.start(now);
-          osc.stop(now + 3.2);
-        });
+      function startMusic() {
+        const playPromise = bgMusic.play();
+        if (playPromise && typeof playPromise.then === "function") {
+          playPromise
+            .then(() => setMusicUI(true))
+            .catch(() => setMusicUI(false));
+        } else {
+          setMusicUI(true);
+        }
       }
 
       musicToggle.addEventListener("click", () => {
-        isMusicPlaying = !isMusicPlaying;
-        musicToggle.classList.toggle("is-playing", isMusicPlaying);
-        musicToggle.setAttribute("aria-pressed", String(isMusicPlaying));
-        musicLabel.textContent = isMusicPlaying ? "Music: On" : "Music: Off";
-
+        userManuallyToggled = true;
         if (isMusicPlaying) {
-          if (!audioCtx) {
-            const Ctx = window.AudioContext || window.webkitAudioContext;
-            if (Ctx) audioCtx = new Ctx();
-          }
-          if (audioCtx && audioCtx.state === "suspended") {
-            audioCtx.resume();
-          }
-          playWarmChord();
-          musicInterval = setInterval(playWarmChord, 3200);
-        } else if (musicInterval) {
-          clearInterval(musicInterval);
-          musicInterval = null;
+          bgMusic.pause();
+          setMusicUI(false);
+        } else {
+          startMusic();
         }
       });
+
+      // Attempt autoplay on load, or start on first user gesture
+      startMusic();
+      function onFirstInteraction() {
+        if (!userManuallyToggled && !isMusicPlaying) {
+          startMusic();
+        }
+        window.removeEventListener("pointerdown", onFirstInteraction);
+        window.removeEventListener("keydown", onFirstInteraction);
+      }
+      window.addEventListener("pointerdown", onFirstInteraction, { passive: true });
+      window.addEventListener("keydown", onFirstInteraction, { passive: true });
     })();
   </script>
 </body>
