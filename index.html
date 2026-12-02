@@ -1091,7 +1091,9 @@
     <span id="musicLabel">Music: Off</span>
   </button>
 
-  <audio id="bgMusic" src="music.mp3" loop preload="auto"></audio>
+  <div id="ytPlayerContainer" aria-hidden="true" style="position:fixed;left:-9999px;top:-9999px;width:1px;height:1px;opacity:0;pointer-events:none;overflow:hidden;">
+    <div id="ytPlayer"></div>
+  </div>
 
   <!-- Hero Stage -->
   <section class="hero-section" id="hero">
@@ -1478,14 +1480,14 @@
         }
       });
 
-      // 7. Background Music Player (Muhammad Al Muqit — Wedding Nasheed)
-      const bgMusic = document.getElementById("bgMusic");
+      // 7. Background Music Player (YouTube: Wedding Nasheed | Muhammad Al Muqit)
       const musicToggle = document.getElementById("musicToggle");
       const musicLabel = document.getElementById("musicLabel");
+      let ytPlayer = null;
+      let isPlayerReady = false;
       let isMusicPlaying = false;
       let userManuallyToggled = false;
-
-      bgMusic.volume = 0.65;
+      let wantPlay = true;
 
       function setMusicUI(playing) {
         isMusicPlaying = playing;
@@ -1494,32 +1496,70 @@
         musicLabel.textContent = playing ? "Music: On" : "Music: Off";
       }
 
-      function startMusic() {
-        const playPromise = bgMusic.play();
-        if (playPromise && typeof playPromise.then === "function") {
-          playPromise
-            .then(() => setMusicUI(true))
-            .catch(() => setMusicUI(false));
-        } else {
-          setMusicUI(true);
-        }
-      }
+      window.onYouTubeIframeAPIReady = function () {
+        ytPlayer = new YT.Player("ytPlayer", {
+          width: "1",
+          height: "1",
+          videoId: "ivrumxRUz_Y",
+          playerVars: {
+            autoplay: 1,
+            loop: 1,
+            playlist: "ivrumxRUz_Y",
+            controls: 0,
+            disablekb: 1,
+            fs: 0,
+            modestbranding: 1,
+            playsinline: 1
+          },
+          events: {
+            onReady: function (e) {
+              isPlayerReady = true;
+              e.target.setVolume(70);
+              if (wantPlay) {
+                e.target.playVideo();
+              }
+            },
+            onStateChange: function (e) {
+              if (e.data === YT.PlayerState.PLAYING) {
+                setMusicUI(true);
+              } else if (e.data === YT.PlayerState.PAUSED) {
+                setMusicUI(false);
+              } else if (e.data === YT.PlayerState.ENDED) {
+                e.target.playVideo();
+              }
+            }
+          }
+        });
+      };
+
+      const ytScript = document.createElement("script");
+      ytScript.src = "https://www.youtube.com/iframe_api";
+      document.head.appendChild(ytScript);
 
       musicToggle.addEventListener("click", () => {
         userManuallyToggled = true;
+        if (!isPlayerReady || !ytPlayer) {
+          wantPlay = !wantPlay;
+          setMusicUI(wantPlay);
+          return;
+        }
         if (isMusicPlaying) {
-          bgMusic.pause();
+          wantPlay = false;
+          ytPlayer.pauseVideo();
           setMusicUI(false);
         } else {
-          startMusic();
+          wantPlay = true;
+          ytPlayer.unMute();
+          ytPlayer.playVideo();
+          setMusicUI(true);
         }
       });
 
-      // Attempt autoplay on load, or start on first user gesture
-      startMusic();
       function onFirstInteraction() {
-        if (!userManuallyToggled && !isMusicPlaying) {
-          startMusic();
+        if (!userManuallyToggled && !isMusicPlaying && isPlayerReady && ytPlayer) {
+          wantPlay = true;
+          ytPlayer.unMute();
+          ytPlayer.playVideo();
         }
         window.removeEventListener("pointerdown", onFirstInteraction);
         window.removeEventListener("keydown", onFirstInteraction);
