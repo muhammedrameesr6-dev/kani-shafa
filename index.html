@@ -1514,14 +1514,22 @@
           events: {
             onReady: function (e) {
               isPlayerReady = true;
+              if (!wantPlay) return;
+              e.target.unMute();
               e.target.setVolume(70);
-              if (wantPlay) {
-                e.target.playVideo();
-              }
+              e.target.playVideo();
+
+              // If browser blocked unmuted autoplay, pre-start muted so first tap/scroll unmutes instantly
+              setTimeout(() => {
+                if (wantPlay && !userManuallyToggled && e.target.getPlayerState() !== YT.PlayerState.PLAYING) {
+                  e.target.mute();
+                  e.target.playVideo();
+                }
+              }, 450);
             },
             onStateChange: function (e) {
               if (e.data === YT.PlayerState.PLAYING) {
-                setMusicUI(true);
+                setMusicUI(!e.target.isMuted());
               } else if (e.data === YT.PlayerState.PAUSED) {
                 setMusicUI(false);
               } else if (e.data === YT.PlayerState.ENDED) {
@@ -1550,21 +1558,31 @@
         } else {
           wantPlay = true;
           ytPlayer.unMute();
+          ytPlayer.setVolume(70);
           ytPlayer.playVideo();
           setMusicUI(true);
         }
       });
 
       function onFirstInteraction() {
-        if (!userManuallyToggled && !isMusicPlaying && isPlayerReady && ytPlayer) {
-          wantPlay = true;
+        if (!userManuallyToggled && wantPlay && isPlayerReady && ytPlayer) {
           ytPlayer.unMute();
+          ytPlayer.setVolume(70);
           ytPlayer.playVideo();
+          setMusicUI(true);
         }
-        window.removeEventListener("pointerdown", onFirstInteraction);
-        window.removeEventListener("keydown", onFirstInteraction);
+        if (isPlayerReady) {
+          window.removeEventListener("pointerdown", onFirstInteraction);
+          window.removeEventListener("touchstart", onFirstInteraction);
+          window.removeEventListener("click", onFirstInteraction);
+          window.removeEventListener("scroll", onFirstInteraction);
+          window.removeEventListener("keydown", onFirstInteraction);
+        }
       }
       window.addEventListener("pointerdown", onFirstInteraction, { passive: true });
+      window.addEventListener("touchstart", onFirstInteraction, { passive: true });
+      window.addEventListener("click", onFirstInteraction, { passive: true });
+      window.addEventListener("scroll", onFirstInteraction, { passive: true });
       window.addEventListener("keydown", onFirstInteraction, { passive: true });
     })();
   </script>
